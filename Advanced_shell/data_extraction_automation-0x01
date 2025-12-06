@@ -1,0 +1,24 @@
+#!/bin/bash
+# Parses pokemon data.json and prints a formatted summary line.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname "$0")" && pwd)"
+DATA_FILE="$SCRIPT_DIR/data.json"
+
+if [[ ! -s "$DATA_FILE" ]]; then
+    echo "Missing data.json. Run ./apiAutomation-0x00 first." >&2
+    exit 1
+fi
+
+jq -r '"\(.name)|\(.types[0].type.name)|\(.height/10)|\(.weight/10)"' "$DATA_FILE" \
+    | awk -F'|' '
+        function ucfirst(str) {
+            return toupper(substr(str, 1, 1)) tolower(substr(str, 2))
+        }
+        {
+            printf "%s is of type %s, weighs %.1fkg, and is %.1fm tall.\n", \
+                   ucfirst($1), ucfirst($2), $4, $3
+        }
+    ' \
+    | sed 's/  */ /g'

@@ -1,0 +1,20 @@
+#!/bin/bash
+# Fetches Pikachu data from the Pokémon API and saves it locally.
+
+set -euo pipefail
+
+API_URL="https://pokeapi.co/api/v2/pokemon/pikachu"
+SCRIPT_DIR="$(cd -- "$(dirname "$0")" && pwd)"
+OUTPUT_FILE="$SCRIPT_DIR/data.json"
+ERROR_FILE="$SCRIPT_DIR/errors.txt"
+
+log_error() {
+    printf '%s - %s\n' "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" "$1" >> "$ERROR_FILE"
+}
+
+if ! curl -sS --fail "$API_URL" -o "$OUTPUT_FILE"; then
+    log_error "Failed to fetch data for Pikachu from $API_URL"
+    exit 1
+fi
+
+printf 'Saved Pikachu data to %s\n' "$OUTPUT_FILE"

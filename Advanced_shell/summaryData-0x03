@@ -1,0 +1,37 @@
+#!/bin/bash
+# Builds a CSV report from previously downloaded Pokémon JSON files.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname "$0")" && pwd)"
+DATA_DIR="$SCRIPT_DIR/pokemon_data"
+OUTPUT_FILE="$SCRIPT_DIR/pokemon_report.csv"
+
+shopt -s nullglob
+JSON_FILES=($DATA_DIR/*.json)
+shopt -u nullglob
+
+if (( ${#JSON_FILES[@]} == 0 )); then
+    echo "No Pokémon JSON files found in $DATA_DIR. Run ./batchProcessing-0x02 first." >&2
+    exit 1
+fi
+
+{
+    echo "Name,Height (m),Weight (kg)"
+    for file in "${JSON_FILES[@]}"; do
+        jq -r '"\(.name),\(.height/10),\(.weight/10)"' "$file" \
+            | awk -F',' '
+                function ucfirst(str) { return toupper(substr(str,1,1)) tolower(substr(str,2)) }
+                { printf "%s,%.2f,%.2f\n", ucfirst($1), $2, $3 }
+            '
+    done
+} > "$OUTPUT_FILE"
+
+printf 'CSV Report generated at: %s\n\n' "$OUTPUT_FILE"
+cat "$OUTPUT_FILE"
+
+awk -F',' 'NR>1 { total_h+=$2; total_w+=$3; count++ } END {
+    if (count) {
+        printf "\nAverage Height: %.2f m\nAverage Weight: %.2f kg\n", total_h/count, total_w/count
+    }
+}' "$OUTPUT_FILE"

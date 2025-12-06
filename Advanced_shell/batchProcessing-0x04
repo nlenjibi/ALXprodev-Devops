@@ -1,0 +1,54 @@
+#!/bin/bash
+# Fetches Pokémon data in parallel using background jobs.
+
+set -euo pipefail
+
+POKEMON_LIST=(bulbasaur ivysaur venusaur charmander charmeleon)
+MAX_RETRIES=3
+RETRY_DELAY=${POKEAPI_RETRY_DELAY:-1}
+
+SCRIPT_DIR="$(cd -- "$(dirname "$0")" && pwd)"
+DATA_DIR="$SCRIPT_DIR/pokemon_data"
+LOG_FILE="$DATA_DIR/parallel_fetch_errors.log"
+
+mkdir -p "$DATA_DIR"
+
+declare -A JOB_PIDS
+
+echo "Launching parallel fetch for ${#POKEMON_LIST[@]} Pokémon..."
+
+fetch_pokemon() {
+    local name="$1"
+    local target_file="$DATA_DIR/${name}.json"
+    local url="https://pokeapi.co/api/v2/pokemon/${name}"
+
+    for ((attempt=1; attempt<=MAX_RETRIES; attempt++)); do
+        if curl -sS --fail "$url" -o "$target_file"; then
+            printf '[%s] Saved data to %s \u2705\n' "$name" "$target_file"
+            return 0
+        fi
+        printf '[%s] Attempt %d failed, retrying...\n' "$name" "$attempt" >&2
+        sleep "$RETRY_DELAY"
+    done
+
+    printf '%s - Failed to fetch %s after %d attempts\n' "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" "$name" "$MAX_RETRIES" >> "$LOG_FILE"
+    return 1
+}
+
+for pokemon in "${POKEMON_LIST[@]}"; do
+    printf 'Fetching %s in background...\n' "$pokemon"
+    fetch_pokemon "$pokemon" &
+    JOB_PIDS["$pokemon"]=$!
+    sleep 0.2  # slight stagger to avoid thundering herd
+fi
+
+exit_code=0
+for pokemon in "${!JOB_PIDS[@]}"; do
+    if ! wait "${JOB_PIDS[$pokemon]}"; then
+        printf '%s failed. Check %s for details.\n' "$pokemon" "$LOG_FILE" >&2
+        exit_code=1
+    fi
+done
+
+printf 'Parallel batch complete. Output directory: %s\n' "$DATA_DIR"
+exit "$exit_code"
