@@ -16,16 +16,15 @@ if (( ${#JSON_FILES[@]} == 0 )); then
     exit 1
 fi
 
-{
-    echo "Name,Height (m),Weight (kg)"
-    for file in "${JSON_FILES[@]}"; do
-        jq -r '"\(.name),\(.height/10),\(.weight/10)"' "$file" \
-            | awk -F',' '
-                function ucfirst(str) { return toupper(substr(str,1,1)) tolower(substr(str,2)) }
-                { printf "%s,%.2f,%.2f\n", ucfirst($1), $2, $3 }
-            '
-    done
-} > "$OUTPUT_FILE"
+printf 'Name,Height (m),Weight (kg)\n' > "$OUTPUT_FILE"
+for file in "${JSON_FILES[@]}"; do
+    jq -r '"\(.name),\(.height/10),\(.weight/10)"' "$file" \
+        | sed -E 's/\r$//' \
+        | awk -F',' '
+            function ucfirst(str) { return toupper(substr(str,1,1)) tolower(substr(str,2)) }
+            { printf "%s,%.2f,%.2f\n", ucfirst($1), $2, $3 }
+        ' >> "$OUTPUT_FILE"
+done
 
 printf 'CSV Report generated at: %s\n\n' "$OUTPUT_FILE"
 cat "$OUTPUT_FILE"

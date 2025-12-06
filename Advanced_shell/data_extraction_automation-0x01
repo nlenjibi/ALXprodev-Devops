@@ -11,14 +11,17 @@ if [[ ! -s "$DATA_FILE" ]]; then
     exit 1
 fi
 
-jq -r '"\(.name)|\(.types[0].type.name)|\(.height/10)|\(.weight/10)"' "$DATA_FILE" \
-    | awk -F'|' '
-        function ucfirst(str) {
-            return toupper(substr(str, 1, 1)) tolower(substr(str, 2))
-        }
-        {
-            printf "%s is of type %s, weighs %.1fkg, and is %.1fm tall.\n", \
-                   ucfirst($1), ucfirst($2), $4, $3
-        }
-    ' \
-    | sed 's/  */ /g'
+mapfile -t DETAILS < <(jq -r '.name, .types[0].type.name, (.height/10), (.weight/10)' "$DATA_FILE")
+
+raw_name="${DETAILS[0]}"
+raw_type="${DETAILS[1]}"
+height_m="${DETAILS[2]}"
+weight_kg="${DETAILS[3]}"
+
+formatted_height=$(awk -v val="$height_m" 'BEGIN { printf "%.1f", val }')
+formatted_weight=$(awk -v val="$weight_kg" 'BEGIN { printf "%.1f", val }')
+
+name=$(printf '%s\n' "$raw_name" | sed -E 's/(^|[- ])[a-z]/\U&/g')
+type=$(printf '%s\n' "$raw_type" | sed -E 's/(^|[- ])[a-z]/\U&/g')
+
+printf '%s\n' "$name is of type $type, weighs ${formatted_weight}kg, and is ${formatted_height}m tall."
